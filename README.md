@@ -3,6 +3,8 @@ This project ist forked from
 https://code.ornl.gov/olcf/hello_jobstep.git
 but with an adjusted Makefile and a pbs jobscript to make it work on [Hunter](https://www.hlrs.de/de/loesungen/systeme/hunter).
 
+> **Training cluster:** a CPU-only version for the training cluster (Skylake nodes, `smp` queue) is in [`training/`](training/README.md).
+
 This repository is a test repository for git clone behind a fire wall and an example for affilation and pinning for Hunter.
 
 This program is used to test process, thread, and GPU binding for job steps launched with Slurm's `srun` command. It prints the hardware thread IDs that each MPI rank and OpenMP thread runs on as well as the GPU IDs that each rank/thread has access to.

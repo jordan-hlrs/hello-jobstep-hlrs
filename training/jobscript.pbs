@@ -1,0 +1,32 @@
+#!/bin/bash
+#
+# PBS batch script for the training cluster (Skylake, Xeon Gold 6138)
+# Nodes are shared (max 4 jobs per node), so we request a quarter node:
+# 10 of the 40 cores -> 2 MPI ranks with 5 OpenMP threads each.
+# Multi-node MPI does NOT work on this cluster: always use select=1.
+#
+
+#PBS -N hello_jobstep
+### email on begin, abort, and end; or use '-m n' to suppress emails
+#PBS -m bae
+#PBS -M <your email>
+#PBS -l select=1:node_type=skl:ncpus=10:mpiprocs=2:ompthreads=5:mem=40gb
+#PBS -l walltime=00:10:00
+#PBS -q smp
+
+cd $PBS_O_WORKDIR
+
+NP=2      # MPI processes, must match mpiprocs= above (single node only!)
+export OMP_NUM_THREADS=5   # must match ompthreads= above
+export OMP_PROC_BIND=close
+export OMP_PLACES=cores
+
+### same modules as used for compiling
+module load gcc
+module load openmpi
+
+### program launch command
+### Each rank gets OMP_NUM_THREADS cores; ranks stay inside the cores PBS gave us
+### (no fixed core list, because the node is shared with other jobs)
+mpirun -np $NP --map-by slot:PE=$OMP_NUM_THREADS --bind-to core \
+    ./hello_jobstep | sort -k2n -k5n
