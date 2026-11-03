@@ -12,7 +12,7 @@ The program tests process and thread binding. It prints the hardware thread ID t
 | `node_type=skl` | 2x Xeon Gold 6138 @ 2.0GHz (Skylake) | 40 (2 x 20) | 192 GB |
 
 * Nodes are **shared**: you only get them through the `smp` queue, and up to 4 jobs run on one node at the same time.
-* **Only single-node jobs are possible.** MPI between nodes does not work on this cluster, so always use `select=1`.
+* **MPI between nodes does not work.** A single MPI run must stay on one node; the jobscript starts one `mpirun` per node instead.
 
 ## Compiling
 
@@ -81,22 +81,25 @@ cp -r build $HOME/hello_exercise/hello-cluster-training
 cd $HOME/hello_exercise/hello-cluster-training
 qsub jobscript.pbs
 
-The job asks for a quarter of a node (10 cores): 2 MPI ranks with 5 OpenMP threads each.
-To change it, edit `ncpus`, `mpiprocs` and `ompthreads` in `jobscript.pbs` and keep `NP` and `OMP_NUM_THREADS` in sync.
-Keep `ncpus = mpiprocs x ompthreads` and stay at or below 40.
+The job uses **2 full nodes**: on each node 2 MPI ranks (one per socket) with 20 OpenMP threads each.
+Because MPI between nodes does not work on this cluster, the jobscript starts **one separate `mpirun` per node**.
+So the MPI ranks are numbered 0-1 on each node, and ranks on different nodes cannot talk to each other.
 
-Example output (the core numbers depend on which cores PBS gives you on the shared node):
+To change the layout, edit `select`, `mpiprocs` and `ompthreads` in `jobscript.pbs` and keep `PPN` and `OMP_NUM_THREADS` in sync.
+Keep `mpiprocs x ompthreads = ncpus = 40`.
+
+Example output (sorted by node, then rank, then thread):
 ```
-MPI 000 - OMP 000 - HWT 010 - Node <node>
-MPI 000 - OMP 001 - HWT 011 - Node <node>
-MPI 000 - OMP 002 - HWT 012 - Node <node>
-MPI 000 - OMP 003 - HWT 013 - Node <node>
-MPI 000 - OMP 004 - HWT 014 - Node <node>
-MPI 001 - OMP 000 - HWT 015 - Node <node>
-MPI 001 - OMP 001 - HWT 016 - Node <node>
-MPI 001 - OMP 002 - HWT 017 - Node <node>
-MPI 001 - OMP 003 - HWT 018 - Node <node>
-MPI 001 - OMP 004 - HWT 019 - Node <node>
+MPI 000 - OMP 000 - HWT 000 - Node <node1>
+MPI 000 - OMP 001 - HWT 001 - Node <node1>
+...
+MPI 000 - OMP 019 - HWT 019 - Node <node1>
+MPI 001 - OMP 000 - HWT 020 - Node <node1>
+...
+MPI 001 - OMP 019 - HWT 039 - Node <node1>
+MPI 000 - OMP 000 - HWT 000 - Node <node2>
+...
+MPI 001 - OMP 019 - HWT 039 - Node <node2>
 ```
 
 ### Explanation of Reported IDs
