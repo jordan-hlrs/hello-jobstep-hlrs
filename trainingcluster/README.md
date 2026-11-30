@@ -12,7 +12,6 @@ The program tests process and thread binding. It prints the hardware thread ID t
 | `node_type=skl` | 2x Xeon Gold 6138 @ 2.0GHz (Skylake) | 40 (2 x 20) | 192 GB |
 
 * Nodes are **shared**: you only get them through the `smp` queue, and up to 4 jobs run on one node at the same time.
-* **MPI between nodes does not work.** A single MPI run must stay on one node; the jobscript starts one `mpirun` per node instead.
 
 ## Compiling
 
@@ -82,13 +81,14 @@ cd $HOME/hello_exercise/hello-cluster-training
 qsub jobscript.pbs
 
 The job uses **2 full nodes**: on each node 2 MPI ranks (one per socket) with 20 OpenMP threads each.
-Because MPI between nodes does not work on this cluster, the jobscript starts **one separate `mpirun` per node**.
-So the MPI ranks are numbered 0-1 on each node, and ranks on different nodes cannot talk to each other.
+A **single `mpirun`** starts all 4 ranks across both nodes. Ranks are placed node by node,
+so ranks 0-1 run on the first node and ranks 2-3 on the second.
+The total number of ranks is taken from `$PBS_NODEFILE`, which lists every node `mpiprocs` times.
 
-To change the layout, edit `select`, `mpiprocs` and `ompthreads` in `jobscript.pbs` and keep `PPN` and `OMP_NUM_THREADS` in sync.
+To change the layout, edit `select`, `mpiprocs` and `ompthreads` in `jobscript.pbs` and keep `OMP_NUM_THREADS` in sync.
 Keep `mpiprocs x ompthreads = ncpus = 40`.
 
-Example output (sorted by node, then rank, then thread):
+Example output (sorted by rank, then thread):
 ```
 MPI 000 - OMP 000 - HWT 000 - Node <node1>
 MPI 000 - OMP 001 - HWT 001 - Node <node1>
@@ -97,9 +97,9 @@ MPI 000 - OMP 019 - HWT 019 - Node <node1>
 MPI 001 - OMP 000 - HWT 020 - Node <node1>
 ...
 MPI 001 - OMP 019 - HWT 039 - Node <node1>
-MPI 000 - OMP 000 - HWT 000 - Node <node2>
+MPI 002 - OMP 000 - HWT 000 - Node <node2>
 ...
-MPI 001 - OMP 019 - HWT 039 - Node <node2>
+MPI 003 - OMP 019 - HWT 039 - Node <node2>
 ```
 
 ### Explanation of Reported IDs

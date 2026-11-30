@@ -3,9 +3,7 @@
 # PBS batch script for the training cluster: two full Skylake nodes
 # (2x Xeon Gold 6138 = 2 sockets x 20 cores per node)
 # 2 MPI ranks per node, one per socket, 20 OpenMP threads each
-#
-# Note: MPI between nodes does NOT work on this cluster. Therefore we start
-# one independent mpirun per node (MPI ranks are numbered 0-1 on each node).
+# -> 4 MPI ranks in total, started by a single mpirun across both nodes
 #
 
 #PBS -N hello_jobstep
@@ -18,7 +16,9 @@
 
 cd $PBS_O_WORKDIR
 
-PPN=2     # processes per node, must match mpiprocs= above
+### PBS lists every node mpiprocs times in $PBS_NODEFILE,
+### so its line count is the total number of MPI ranks (select x mpiprocs)
+NP=$(wc -l < $PBS_NODEFILE)
 
 export OMP_NUM_THREADS=20   # must match ompthreads= above
 export OMP_PROC_BIND=close
@@ -29,13 +29,9 @@ module load gcc
 module load openmpi
 
 ### program launch command
-### one mpirun per node, all running at the same time
+### one mpirun over all nodes of the job
 ### one rank per socket, its threads pinned to the cores of that socket
-{
-    for NODE in $(sort -u $PBS_NODEFILE); do
-        mpirun -np $PPN --host $NODE:$PPN \
-            --map-by ppr:1:socket:PE=$OMP_NUM_THREADS --bind-to core \
-            ./hello_jobstep &
-    done
-    wait
-} | sort -k11,11 -k2n -k5n
+### ranks are placed node by node: ranks 0-1 on the first node, 2-3 on the second
+mpirun -np $NP --hostfile $PBS_NODEFILE \
+    --map-by ppr:1:socket:PE=$OMP_NUM_THREADS --bind-to core \
+    ./hello_jobstep | sort -k2n -k5n
